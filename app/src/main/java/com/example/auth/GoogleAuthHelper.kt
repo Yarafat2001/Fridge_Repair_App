@@ -9,6 +9,8 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialUnsupportedException
+import androidx.credentials.exceptions.NoCredentialException
 import com.example.R
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
@@ -114,7 +116,24 @@ fun onGoogleSignInClicked(
   scope.launch {
     try {
       val activityContext = context.findActivity() ?: context
-      val result = credentialManager.getCredential(activityContext, request)
+      val result =
+        try {
+          credentialManager.getCredential(activityContext, request)
+        } catch (primaryError: Exception) {
+          if (primaryError is NoCredentialException || primaryError is GetCredentialUnsupportedException) {
+            val fallbackOption =
+              GetGoogleIdOption.Builder()
+                .setFilterByAuthorizedAccounts(false)
+                .setServerClientId(clientId)
+                .setAutoSelectEnabled(false)
+                .build()
+            val fallbackRequest =
+              GetCredentialRequest.Builder().addCredentialOption(fallbackOption).build()
+            credentialManager.getCredential(activityContext, fallbackRequest)
+          } else {
+            throw primaryError
+          }
+        }
       val credential = result.credential
       if (credential is CustomCredential && credential.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
         val googleIdToken = GoogleIdTokenCredential.createFrom(credential.data).idToken

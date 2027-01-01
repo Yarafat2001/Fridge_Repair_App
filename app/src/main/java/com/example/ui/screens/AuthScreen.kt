@@ -71,6 +71,8 @@ import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.auth.EmailAuthHelper
+import com.example.auth.EmailAuthOutcome
 import com.example.auth.onGoogleSignInClicked
 import com.example.auth.signOutGoogle
 import com.example.data.model.ParvezServiceCatalog
@@ -93,10 +95,12 @@ import com.example.ui.theme.FrostCobalt
 import com.example.ui.theme.SuccessContainer
 import com.example.ui.theme.SuccessEmerald
 import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 import kotlin.random.Random
 
 private enum class AuthStep {
@@ -174,6 +178,7 @@ fun AuthScreen(
 
   var isLoading by remember { mutableStateOf(false) }
   var errorMessage by remember { mutableStateOf<String?>(null) }
+  var infoMessage by remember { mutableStateOf<String?>(null) }
 
   LaunchedEffect(savedRemembered) {
     val remembered = savedRemembered ?: return@LaunchedEffect
@@ -296,6 +301,75 @@ fun AuthScreen(
     }
   }
 
+  suspend fun completeFirebaseCustomerLogin(
+    email: String,
+    password: String,
+    displayName: String,
+    rememberAccount: Boolean,
+  ) {
+    prefsRepo.upsertAccountPassword(
+      name = displayName.ifBlank { email.substringBefore("@") },
+      rawContact = email,
+      phone = "",
+      newPassword = password,
+      role = UserRole.CUSTOMER,
+    )
+    prefsRepo.saveRememberedLogin(
+      rememberMe = rememberAccount,
+      email = email,
+      password = password,
+      role = UserRole.CUSTOMER,
+    )
+    prefsRepo.clearOtpSession()
+    prefsRepo.setGoogleProviderMode(false)
+    isLoading = false
+    onAuthSuccess()
+  }
+
+  suspend fun completeFirebaseProviderLogin(
+    email: String,
+    password: String,
+    firebaseUser: FirebaseUser,
+    rememberAccount: Boolean,
+  ) {
+    if (!firebaseUser.isEmailVerified) {
+      runCatching { firebaseUser.sendEmailVerification().await() }
+      runCatching { Firebase.auth.signOut() }
+      prefsRepo.setGoogleProviderMode(false)
+      isLoading = false
+      errorMessage = String.format(strings.authVerifyEmailForProviderMsg, email)
+      return
+    }
+    val authorized = approvedTechRepo.isGoogleEmailAuthorizedInCloudOrLocal(
+      rawEmail = firebaseUser.email ?: email,
+      fallbackPhotoUrl = firebaseUser.photoUrl?.toString().orEmpty(),
+    )
+    if (authorized) {
+      prefsRepo.upsertAccountPassword(
+        name = firebaseUser.displayName.orEmpty().ifBlank { strings.serviceTechnicianRole },
+        rawContact = email,
+        phone = "",
+        newPassword = password,
+        role = UserRole.SERVICE_PROVIDER,
+      )
+      prefsRepo.saveRememberedLogin(
+        rememberMe = rememberAccount,
+        email = email,
+        password = password,
+        role = UserRole.SERVICE_PROVIDER,
+      )
+      prefsRepo.clearOtpSession()
+      prefsRepo.setGoogleProviderMode(true)
+      isLoading = false
+      onAuthSuccess()
+    } else {
+      runCatching { Firebase.auth.signOut() }
+      prefsRepo.setGoogleProviderMode(false)
+      isLoading = false
+      errorMessage = strings.providerUnauthorizedEmailError
+    }
+  }
+
   fun submitOtpVerification() {
     if (otpInput.length < 4 || otpInput != generatedOtp) {
       errorMessage = strings.authInvalidOtpError
@@ -313,6 +387,64 @@ fun AuthScreen(
     otpVerifiedBanner = true
     isLoading = true
     scope.launch {
+      if (otpPurpose == OtpPurpose.CREATE_ACCOUNT &&
+        isValidEmail(otpTargetContact) &&
+        EmailAuthHelper.isFirebaseAuthAvailable(context)
+      ) {
+        when (
+          val createOutcome = EmailAuthHelper.createAccountWithEmail(
+            context = context,
+            email = otpTargetContact,
+            password = pendingPassword,
+            displayName = pendingName,
+          )
+        ) {
+          is EmailAuthOutcome.Success -> {
+            val passwordCopy = pendingPassword
+            pendingPassword = ""
+            if (otpTargetRole == UserRole.SERVICE_PROVIDER) {
+              completeFirebaseProviderLogin(
+                email = otpTargetContact,
+                password = passwordCopy,
+                firebaseUser = createOutcome.user,
+                rememberAccount = pendingRememberMe,
+              )
+            } else {
+              completeFirebaseCustomerLogin(
+                email = otpTargetContact,
+                password = passwordCopy,
+                displayName = pendingName,
+                rememberAccount = pendingRememberMe,
+              )
+            }
+            return@launch
+          }
+          EmailAuthOutcome.EmailAlreadyInUse -> {
+            isLoading = false
+            otpVerifiedBanner = false
+            errorMessage = strings.authAccountAlreadyExistsError
+            return@launch
+          }
+          is EmailAuthOutcome.Failure -> {
+            isLoading = false
+            otpVerifiedBanner = false
+            errorMessage = createOutcome.message
+            return@launch
+          }
+          EmailAuthOutcome.FirebaseUnavailable -> {
+            // Fall through to local account registration
+          }
+          EmailAuthOutcome.UserNotFound,
+          EmailAuthOutcome.WrongPassword,
+          EmailAuthOutcome.ResetEmailSent -> {
+            isLoading = false
+            otpVerifiedBanner = false
+            errorMessage = strings.authAccountAlreadyExistsError
+            return@launch
+          }
+        }
+      }
+
       if (otpTargetRole == UserRole.SERVICE_PROVIDER && !prefsRepo.isTechnicianAuthorized(otpTargetContact)) {
         isLoading = false
         otpVerifiedBanner = false
@@ -579,6 +711,58 @@ fun AuthScreen(
                           isLoading = true
                           scope.launch {
                             val canonicalContact = normalizeBdPhone(trimmedContact) ?: trimmedContact
+                            if (isValidEmail(trimmedContact) && EmailAuthHelper.isFirebaseAuthAvailable(context)) {
+                              when (
+                                val outcome = EmailAuthHelper.signInWithEmail(
+                                  context = context,
+                                  email = trimmedContact,
+                                  password = loginPassword.trim(),
+                                )
+                              ) {
+                                is EmailAuthOutcome.Success -> {
+                                  completeFirebaseProviderLogin(
+                                    email = trimmedContact,
+                                    password = loginPassword.trim(),
+                                    firebaseUser = outcome.user,
+                                    rememberAccount = rememberMe,
+                                  )
+                                  return@launch
+                                }
+                                is EmailAuthOutcome.Failure -> {
+                                  isLoading = false
+                                  errorMessage = outcome.message
+                                  return@launch
+                                }
+                                EmailAuthOutcome.UserNotFound,
+                                EmailAuthOutcome.WrongPassword -> {
+                                  if (ParvezServiceCatalog.isPrimaryProviderContact(trimmedContact) &&
+                                    prefsRepo.verifyProviderLogin(trimmedContact, loginPassword.trim())
+                                  ) {
+                                    prefsRepo.saveRememberedLogin(
+                                      rememberMe = rememberMe,
+                                      email = canonicalContact,
+                                      password = loginPassword.trim(),
+                                      role = UserRole.SERVICE_PROVIDER,
+                                    )
+                                    completeProviderPhoneLoginWithCloudSync(
+                                      name = ParvezServiceCatalog.TECHNICIAN_NAME_EN,
+                                      contact = canonicalContact,
+                                      phone = ParvezServiceCatalog.TECHNICIAN_PHONE_RAW_DISPLAY,
+                                    )
+                                    return@launch
+                                  }
+                                  isLoading = false
+                                  errorMessage = strings.providerInvalidCredentialsError
+                                  return@launch
+                                }
+                                EmailAuthOutcome.FirebaseUnavailable,
+                                EmailAuthOutcome.EmailAlreadyInUse,
+                                EmailAuthOutcome.ResetEmailSent -> {
+                                  // Fall through to local provider login
+                                }
+                              }
+                            }
+
                             val authorizedTech = prefsRepo.isTechnicianAuthorized(trimmedContact)
                             if (!authorizedTech) {
                               isLoading = false
@@ -651,6 +835,81 @@ fun AuthScreen(
                         else -> {
                           isLoading = true
                           scope.launch {
+                            val canonicalContact = normalizeBdPhone(trimmedContact) ?: trimmedContact
+                            if (isValidEmail(trimmedContact) && EmailAuthHelper.isFirebaseAuthAvailable(context)) {
+                              when (
+                                val outcome = EmailAuthHelper.signInWithEmail(
+                                  context = context,
+                                  email = trimmedContact,
+                                  password = loginPassword,
+                                )
+                              ) {
+                                is EmailAuthOutcome.Success -> {
+                                  completeFirebaseCustomerLogin(
+                                    email = trimmedContact,
+                                    password = loginPassword,
+                                    displayName = outcome.user.displayName.orEmpty(),
+                                    rememberAccount = rememberMe,
+                                  )
+                                  return@launch
+                                }
+                                is EmailAuthOutcome.Failure -> {
+                                  isLoading = false
+                                  errorMessage = outcome.message
+                                  return@launch
+                                }
+                                EmailAuthOutcome.UserNotFound,
+                                EmailAuthOutcome.WrongPassword -> {
+                                  when (
+                                    val legacy = prefsRepo.verifyLoginCredentials(
+                                      rawContact = trimmedContact,
+                                      password = loginPassword,
+                                      role = UserRole.CUSTOMER,
+                                    )
+                                  ) {
+                                    is LoginValidationResult.Success -> {
+                                      val migrated = EmailAuthHelper.createAccountWithEmail(
+                                        context = context,
+                                        email = trimmedContact,
+                                        password = loginPassword,
+                                        displayName = legacy.account.displayName,
+                                      )
+                                      if (migrated is EmailAuthOutcome.Success) {
+                                        completeFirebaseCustomerLogin(
+                                          email = trimmedContact,
+                                          password = loginPassword,
+                                          displayName = legacy.account.displayName,
+                                          rememberAccount = rememberMe,
+                                        )
+                                      } else {
+                                        isLoading = false
+                                        errorMessage = strings.authWrongPasswordError
+                                      }
+                                    }
+                                    LoginValidationResult.WrongPassword -> {
+                                      isLoading = false
+                                      errorMessage = strings.authWrongPasswordError
+                                    }
+                                    LoginValidationResult.AccountNotFound -> {
+                                      isLoading = false
+                                      errorMessage =
+                                        if (outcome is EmailAuthOutcome.UserNotFound) {
+                                          strings.authAccountNotFoundError
+                                        } else {
+                                          strings.authWrongPasswordError
+                                        }
+                                    }
+                                  }
+                                  return@launch
+                                }
+                                EmailAuthOutcome.FirebaseUnavailable,
+                                EmailAuthOutcome.EmailAlreadyInUse,
+                                EmailAuthOutcome.ResetEmailSent -> {
+                                  // Fall through to local login
+                                }
+                              }
+                            }
+
                             when (
                               val result = prefsRepo.verifyLoginCredentials(
                                 rawContact = trimmedContact,
@@ -667,7 +926,6 @@ fun AuthScreen(
                                 errorMessage = strings.authWrongPasswordError
                               }
                               is LoginValidationResult.Success -> {
-                                val canonicalContact = normalizeBdPhone(trimmedContact) ?: trimmedContact
                                 prefsRepo.saveRememberedLogin(
                                   rememberMe = rememberMe,
                                   email = canonicalContact,
@@ -1002,12 +1260,29 @@ fun AuthScreen(
                   onValueChange = {
                     forgotContact = it
                     errorMessage = null
+                    infoMessage = null
                   },
                   placeholder = if (isProviderReset) strings.providerContactLabel else strings.authEmailOrPhoneLabel,
                   keyboardType = KeyboardType.Email,
                   imeAction = ImeAction.Done,
                   modifier = Modifier.testTag("forgot_contact_input"),
                 )
+
+                if (!infoMessage.isNullOrBlank()) {
+                  Spacer(modifier = Modifier.height(10.dp))
+                  Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    color = SuccessContainer,
+                  ) {
+                    Text(
+                      text = infoMessage.orEmpty(),
+                      style = MaterialTheme.typography.bodySmall,
+                      color = SuccessEmerald,
+                      modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    )
+                  }
+                }
 
                 AuthErrorBanner(errorMessage = errorMessage)
 
@@ -1019,11 +1294,38 @@ fun AuthScreen(
                   modifier = Modifier.testTag("forgot_send_otp_btn"),
                   onClick = {
                     val clean = forgotContact.trim()
+                    infoMessage = null
                     if (!isValidEmailOrBdPhone(clean)) {
                       errorMessage = strings.authInvalidEmailError
                     } else {
                       isLoading = true
                       scope.launch {
+                        if (isValidEmail(clean) && EmailAuthHelper.isFirebaseAuthAvailable(context)) {
+                          when (val resetOutcome = EmailAuthHelper.sendPasswordReset(context, clean)) {
+                            EmailAuthOutcome.ResetEmailSent -> {
+                              isLoading = false
+                              infoMessage = String.format(strings.authResetEmailSentMsg, clean)
+                              return@launch
+                            }
+                            EmailAuthOutcome.UserNotFound -> {
+                              isLoading = false
+                              errorMessage = strings.authAccountNotFoundError
+                              return@launch
+                            }
+                            is EmailAuthOutcome.Failure -> {
+                              isLoading = false
+                              errorMessage = resetOutcome.message
+                              return@launch
+                            }
+                            EmailAuthOutcome.FirebaseUnavailable,
+                            is EmailAuthOutcome.Success,
+                            EmailAuthOutcome.WrongPassword,
+                            EmailAuthOutcome.EmailAlreadyInUse -> {
+                              // Fall through to local reset flow
+                            }
+                          }
+                        }
+
                         if (isProviderReset) {
                           val authorized = prefsRepo.isTechnicianAuthorized(clean)
                           if (!authorized) {
