@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fridge Repair — Download Android App</title>
+  <meta name="description" content="Download the official Fridge Repair Android app for instant booking, live technician tracking, and real-time service updates." />
+  <meta name="theme-color" content="#0F6B7A" />
+  <style>
+    :root {
+      --bg: #f3f7f9;
+      --surface: #ffffff;
+      --primary: #0f6b7a;
+      --primary-dark: #0a4e59;
+      --accent: #e6f4f6;
+      --text: #10242c;
+      --muted: #526872;
+      --border: #d9e5ea;
+      --ok: #157347;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: linear-gradient(180deg, #e7f3f6 0%, var(--bg) 38%, var(--bg) 100%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 16px 32px;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 480px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 28px 22px 24px;
+      box-shadow: 0 18px 44px rgba(16, 36, 44, 0.08);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .icon {
+      width: 60px;
+      height: 60px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #138496 0%, var(--primary-dark) 100%);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      box-shadow: 0 8px 18px rgba(15, 107, 122, 0.28);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.4rem;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      margin: 4px 0 0;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .badge {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--primary-dark);
+      background: var(--accent);
+      border: 1px solid #cce6eb;
+      padding: 5px 10px;
+      border-radius: 999px;
+    }
+
+    .btn-primary {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+      padding: 15px 18px;
+      border-radius: 14px;
+      background: var(--primary);
+      color: #ffffff;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 1.02rem;
+      box-shadow: 0 8px 20px rgba(15, 107, 122, 0.28);
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-primary:active { transform: translateY(1px); }
+
+    .btn-secondary {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      margin-top: 10px;
+      padding: 11px 16px;
+      border-radius: 12px;
+      background: #ffffff;
+      color: var(--primary-dark);
+      border: 1px solid var(--border);
+      font-weight: 600;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+
+    .btn-secondary:hover { background: var(--bg); }
+
+    .meta-note {
+      margin: 12px 0 0;
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .copied {
+      color: var(--ok);
+      font-weight: 600;
+    }
+
+    .section {
+      margin-top: 22px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+    }
+
+    .section h2 {
+      margin: 0 0 12px;
+      font-size: 0.95rem;
+      color: var(--text);
+    }
+
+    ol {
+      margin: 0;
+      padding-left: 20px;
+      color: var(--muted);
+      font-size: 0.89rem;
+      line-height: 1.55;
+    }
+
+    ol li { margin-bottom: 6px; }
+    ol strong { color: var(--text); }
+
+    .tip {
+      margin-top: 14px;
+      padding: 11px 13px;
+      border-radius: 12px;
+      background: #f8fbfc;
+      border: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="brand">
+      <div class="icon" aria-hidden="true">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="5" y="2" width="14" height="20" rx="2" />
+          <line x1="5" y1="10" x2="19" y2="10" />
+          <line x1="9" y1="6" x2="9" y2="7.5" />
+          <line x1="9" y1="13.5" x2="9" y2="16.5" />
+        </svg>
+      </div>
+      <div>
+        <h1>Fridge Repair</h1>
+        <p class="subtitle">Parvez Refrigeration &middot; Live Service App</p>
+      </div>
+    </div>
+
+    <div class="badges">
+      <span class="badge">Version 1.0</span>
+      <span class="badge">Android 7.0+</span>
+      <span class="badge">~30 MB APK</span>
+      <span class="badge">Live Sync</span>
+    </div>
+
+    <a class="btn-primary" href="/Fridge-Repair-v1.0.apk" download="Fridge-Repair-v1.0.apk">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+        <polyline points="7 10 12 15 17 10" />
+        <line x1="12" y1="15" x2="12" y2="3" />
+      </svg>
+      Download Android App
+    </a>
+
+    <button class="btn-secondary" id="copyBtn" type="button">
+      Copy Download Page Link
+    </button>
+
+    <p class="meta-note" id="statusMsg">Direct install &middot; Same link always stays updated</p>
+
+    <section class="section">
+      <h2>How to Install on Android</h2>
+      <ol>
+        <li>Tap <strong>Download Android App</strong> and wait for <strong>Fridge-Repair-v1.0.apk</strong> to finish.</li>
+        <li>Open the downloaded file. If prompted, tap <strong>Settings</strong> and turn on <strong>Allow from this source</strong>.</li>
+        <li>Tap <strong>Install</strong>, open <strong>Fridge Repair</strong>, and sign in with your Google account.</li>
+      </ol>
+      <div class="tip">
+        <strong>Updating from an older test build?</strong> Uninstall the previous test version once before installing this release. Future updates from this page will install directly on top without losing your data.
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const copyBtn = document.getElementById("copyBtn");
+    const statusMsg = document.getElementById("statusMsg");
+    copyBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(window.location.href);
+        statusMsg.textContent = "Link copied — ready to share!";
+        statusMsg.classList.add("copied");
+        setTimeout(() => {
+          statusMsg.textContent = "Direct install · Same link always stays updated";
+          statusMsg.classList.remove("copied");
+        }, 2500);
+      } catch {
+        statusMsg.textContent = window.location.href;
+      }
+    });
+  </script>
+</body>
+</html>
