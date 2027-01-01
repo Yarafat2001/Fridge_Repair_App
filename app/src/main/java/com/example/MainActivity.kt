@@ -78,6 +78,7 @@ import com.example.location.BangladeshGpsResult
 import com.example.location.BangladeshLocationHelper
 import com.example.location.TechnicianLocationServiceState
 import com.example.location.TechnicianLocationTrackingService
+import com.example.notifications.CustomerBookingStatusNotifier
 import com.example.notifications.IncomingBookingAlertManager
 import com.example.notifications.TechnicianOrderAlertService
 import com.example.ui.components.IncomingBookingAlertBanner
@@ -130,6 +131,8 @@ data class IncomingAlertIntentRequest(
 class MainActivity : ComponentActivity() {
   private val _pendingAlertRequest = MutableStateFlow<IncomingAlertIntentRequest?>(null)
   private val pendingAlertRequest: StateFlow<IncomingAlertIntentRequest?> = _pendingAlertRequest.asStateFlow()
+  private val _pendingCustomerTrackBookingId = MutableStateFlow<String?>(null)
+  private val pendingCustomerTrackBookingId: StateFlow<String?> = _pendingCustomerTrackBookingId.asStateFlow()
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -139,11 +142,18 @@ class MainActivity : ComponentActivity() {
     setContent {
       ParvezFridgeTheme {
         val alertRequest by pendingAlertRequest.collectAsStateWithLifecycle()
+        val customerTrackBookingId by pendingCustomerTrackBookingId.collectAsStateWithLifecycle()
         ParvezFridgeApp(
           pendingAlertRequest = alertRequest,
           onConsumeAlertRequest = { consumedNonce ->
             if (_pendingAlertRequest.value?.nonce == consumedNonce) {
               _pendingAlertRequest.value = null
+            }
+          },
+          pendingCustomerTrackBookingId = customerTrackBookingId,
+          onConsumeCustomerTrackBookingId = { consumedId ->
+            if (_pendingCustomerTrackBookingId.value == consumedId) {
+              _pendingCustomerTrackBookingId.value = null
             }
           },
         )
@@ -158,6 +168,12 @@ class MainActivity : ComponentActivity() {
   }
 
   private fun consumeIncomingAlertIntent(source: Intent?) {
+    val customerTrackId = source?.getStringExtra(CustomerBookingStatusNotifier.EXTRA_CUSTOMER_TRACK_BOOKING_ID)?.trim().orEmpty()
+    if (customerTrackId.isNotBlank()) {
+      _pendingCustomerTrackBookingId.value = customerTrackId
+      source?.removeExtra(CustomerBookingStatusNotifier.EXTRA_CUSTOMER_TRACK_BOOKING_ID)
+    }
+
     val receiveId = source?.getStringExtra(IncomingBookingAlertManager.EXTRA_RECEIVE_ALERT_BOOKING_ID)?.trim().orEmpty()
     val openId = source?.getStringExtra(IncomingBookingAlertManager.EXTRA_OPEN_ALERT_BOOKING_ID)?.trim().orEmpty()
     val ownerId = source?.getStringExtra(IncomingBookingAlertManager.EXTRA_ALERT_OWNER_USER_ID)?.trim().orEmpty()
@@ -195,6 +211,8 @@ class MainActivity : ComponentActivity() {
 fun ParvezFridgeApp(
   pendingAlertRequest: IncomingAlertIntentRequest? = null,
   onConsumeAlertRequest: (Long) -> Unit = {},
+  pendingCustomerTrackBookingId: String? = null,
+  onConsumeCustomerTrackBookingId: (String) -> Unit = {},
 ) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
@@ -372,6 +390,8 @@ fun ParvezFridgeApp(
           userPhone = activePhone,
           language = language,
           strings = strings,
+          pendingCustomerTrackBookingId = pendingCustomerTrackBookingId,
+          onConsumeCustomerTrackBookingId = onConsumeCustomerTrackBookingId,
           onToggleLanguage = languageViewModel::toggleLanguage,
           onSignOutCompleted = {
             scope.launch { prefsRepo.clearOtpSession() }
@@ -391,6 +411,8 @@ private fun AuthenticatedAppShell(
   userPhone: String,
   language: AppLanguage,
   strings: com.example.ui.i18n.AppStrings,
+  pendingCustomerTrackBookingId: String? = null,
+  onConsumeCustomerTrackBookingId: (String) -> Unit = {},
   onToggleLanguage: () -> Unit,
   onSignOutCompleted: () -> Unit,
 ) {
@@ -447,8 +469,19 @@ private fun AuthenticatedAppShell(
 
   val context = LocalContext.current
   val prefsRepo = remember(context) { AppPreferencesRepository(context.applicationContext) }
+  val customerStatusNotifier = remember(context) { CustomerBookingStatusNotifier(context.applicationContext) }
+  val customerNotifPermLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { _ -> }
 
   LaunchedEffect(currentUserId) {
+    customerStatusNotifier.reset()
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+      !IncomingBookingAlertManager.canPostNotifications(context)
+    ) {
+      runCatching {
+        customerNotifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+      }
+    }
     bookingsViewModel.clearActionMessage()
     val pendingName = prefsRepo.pendingAuthNameFlow.first()
     val pendingPhone = prefsRepo.pendingAuthPhoneFlow.first()
@@ -463,6 +496,11 @@ private fun AuthenticatedAppShell(
   val bookingsState by bookingsViewModel.bookingsState.collectAsStateWithLifecycle()
   val profileState by bookingsViewModel.profileState.collectAsStateWithLifecycle()
   val approvedTechnicians by bookingsViewModel.approvedTechnicians.collectAsStateWithLifecycle()
+
+  LaunchedEffect(bookingsState, language) {
+    val list = (bookingsState as? UiState.Success)?.data ?: return@LaunchedEffect
+    customerStatusNotifier.onBookingsUpdated(list, isBengali = (language == AppLanguage.BN))
+  }
 
   LaunchedEffect(profileState) {
     val profile = (profileState as? UiState.Success)?.data
@@ -481,6 +519,17 @@ private fun AuthenticatedAppShell(
   val navController = rememberNavController()
   val backStackEntry by navController.currentBackStackEntryAsState()
   val currentRoute = backStackEntry?.destination?.route
+
+  LaunchedEffect(pendingCustomerTrackBookingId) {
+    val targetId = pendingCustomerTrackBookingId?.trim().orEmpty()
+    if (targetId.isNotBlank()) {
+      onConsumeCustomerTrackBookingId(targetId)
+      navController.navigate("booking_tracking/${Uri.encode(targetId)}") {
+        popUpTo(ROUTE_HOME) { inclusive = false }
+        launchSingleTop = true
+      }
+    }
+  }
 
   val isWideScreen = LocalConfiguration.current.screenWidthDp >= 600
   val showNavChrome = currentRoute in setOf(ROUTE_HOME, ROUTE_BOOK, ROUTE_BOOKINGS, ROUTE_PROFILE)
