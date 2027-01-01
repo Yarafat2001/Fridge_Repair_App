@@ -125,7 +125,7 @@ class TechnicianOrderAlertService : Service() {
           val isPrimary = ParvezServiceCatalog.isPrimaryProviderEmail(email)
           val isApprovedLocal = !isPrimary && email.isNotBlank() &&
             runCatching { prefsRepo.isTechnicianAuthorized(email) }.getOrDefault(false)
-          if (!googleProviderMode || (!isPrimary && !isApprovedLocal)) {
+          if (!isPrimary && (!googleProviderMode || !isApprovedLocal)) {
             stopListeningAndSelf()
             return@launch
           }

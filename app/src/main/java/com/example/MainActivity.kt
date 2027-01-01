@@ -240,25 +240,26 @@ fun ParvezFridgeApp(
       if (otpSessionActive) {
         prefsRepo.clearOtpSession()
       }
-      if (googleProviderMode) {
-        if (ParvezServiceCatalog.isPrimaryProviderEmail(user.email)) {
-          cloudGoogleTechAuthorized = true
-          isCloudTechCheckPending = false
-        } else {
-          isCloudTechCheckPending = true
-          val db = runCatching {
-            FirebaseFirestore.getInstance(context.applicationContext.getString(R.string.firestore_database_id))
-          }.getOrNull()
-          val approved = ApprovedTechnicianRepository(db = db, preferencesRepository = prefsRepo)
-            .isGoogleEmailAuthorizedInCloudOrLocal(
-              rawEmail = user.email,
-              fallbackPhotoUrl = user.photoUrl?.toString().orEmpty(),
-            )
-          cloudGoogleTechAuthorized = approved
-          isCloudTechCheckPending = false
-          if (!approved) {
-            prefsRepo.setGoogleProviderMode(false)
-          }
+      if (ParvezServiceCatalog.isPrimaryProviderEmail(user.email)) {
+        cloudGoogleTechAuthorized = true
+        isCloudTechCheckPending = false
+        if (!googleProviderMode) {
+          prefsRepo.setGoogleProviderMode(true)
+        }
+      } else if (googleProviderMode) {
+        isCloudTechCheckPending = true
+        val db = runCatching {
+          FirebaseFirestore.getInstance(context.applicationContext.getString(R.string.firestore_database_id))
+        }.getOrNull()
+        val approved = ApprovedTechnicianRepository(db = db, preferencesRepository = prefsRepo)
+          .isGoogleEmailAuthorizedInCloudOrLocal(
+            rawEmail = user.email,
+            fallbackPhotoUrl = user.photoUrl?.toString().orEmpty(),
+          )
+        cloudGoogleTechAuthorized = approved
+        isCloudTechCheckPending = false
+        if (!approved) {
+          prefsRepo.setGoogleProviderMode(false)
         }
       } else {
         cloudGoogleTechAuthorized = false
@@ -294,7 +295,7 @@ fun ParvezFridgeApp(
     if (!isAuthenticated) {
       null
     } else if (user != null) {
-      if (googleProviderMode && (ParvezServiceCatalog.isPrimaryProviderEmail(user.email) || isAddedGoogleTech)) {
+      if (ParvezServiceCatalog.isPrimaryProviderEmail(user.email) || (googleProviderMode && isAddedGoogleTech)) {
         UserRole.SERVICE_PROVIDER
       } else {
         UserRole.CUSTOMER
@@ -839,12 +840,14 @@ private fun TechnicianAppShell(
           alreadyClaimedMessage = strings.techOrderAlreadyClaimedMsg,
         ) {
           navController.navigate("tech_order_detail/$encodedOwner/$encodedBookingId") {
+            popUpTo(ROUTE_TECH_DASHBOARD) { inclusive = false }
             launchSingleTop = true
           }
         }
       } else {
         techViewModel.dismissIncomingBookingAlert(matchedBooking.bookingId)
         navController.navigate("tech_order_detail/$encodedOwner/$encodedBookingId") {
+          popUpTo(ROUTE_TECH_DASHBOARD) { inclusive = false }
           launchSingleTop = true
         }
       }
@@ -854,6 +857,7 @@ private fun TechnicianAppShell(
       val encodedOwner = Uri.encode(req.ownerUserId)
       val encodedBookingId = Uri.encode(req.bookingId)
       navController.navigate("tech_order_detail/$encodedOwner/$encodedBookingId") {
+        popUpTo(ROUTE_TECH_DASHBOARD) { inclusive = false }
         launchSingleTop = true
       }
     } else {

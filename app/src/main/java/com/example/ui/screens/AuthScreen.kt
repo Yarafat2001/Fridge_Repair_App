@@ -244,9 +244,10 @@ fun AuthScreen(
         scope = scope,
         onAuthSuccess = {
           val signedEmail = Firebase.auth.currentUser?.email
-          if (wantProviderMode) {
+          val isPrimaryOwnerEmail = ParvezServiceCatalog.isPrimaryProviderEmail(signedEmail)
+          if (wantProviderMode || isPrimaryOwnerEmail) {
             scope.launch {
-              val authorized = approvedTechRepo.isGoogleEmailAuthorizedInCloudOrLocal(signedEmail)
+              val authorized = isPrimaryOwnerEmail || approvedTechRepo.isGoogleEmailAuthorizedInCloudOrLocal(signedEmail)
               if (authorized) {
                 prefsRepo.clearOtpSession()
                 prefsRepo.setGoogleProviderMode(true)
