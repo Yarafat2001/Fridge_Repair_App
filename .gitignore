@@ -17,3 +17,6 @@ local.properties
 .env
 debug.keystore
 *-debug.log
+debug.keystore.base64
+app/build/
+*.apk
