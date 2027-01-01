@@ -29,7 +29,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CheckCircle
@@ -1905,13 +1904,12 @@ private fun GoogleSignInOutlinedButton(
       )
       Spacer(modifier = Modifier.width(8.dp))
     } else {
-      Icon(
-        imageVector = Icons.Filled.AccountCircle,
+      Image(
+        painter = painterResource(id = R.drawable.ic_google_logo),
         contentDescription = label,
-        tint = FrostCobalt,
         modifier = Modifier.size(20.dp),
       )
-      Spacer(modifier = Modifier.width(8.dp))
+      Spacer(modifier = Modifier.width(10.dp))
     }
     Text(
       text = label,
