@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -1889,9 +1890,10 @@ private fun GoogleSignInOutlinedButton(
   OutlinedButton(
     onClick = onClick,
     enabled = !isLoading,
+    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
     modifier = modifier
       .fillMaxWidth()
-      .height(50.dp)
+      .heightIn(min = 52.dp)
       .minimumInteractiveComponentSize(),
     shape = RoundedCornerShape(14.dp),
     border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
@@ -1916,6 +1918,9 @@ private fun GoogleSignInOutlinedButton(
       style = MaterialTheme.typography.labelLarge,
       fontWeight = FontWeight.SemiBold,
       color = MaterialTheme.colorScheme.onSurface,
+      textAlign = TextAlign.Center,
+      maxLines = 2,
+      overflow = TextOverflow.Ellipsis,
     )
   }
 }

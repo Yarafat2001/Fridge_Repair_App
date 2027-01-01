@@ -9,6 +9,7 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialProviderConfigurationException
 import androidx.credentials.exceptions.GetCredentialUnsupportedException
 import androidx.credentials.exceptions.NoCredentialException
 import com.example.R
@@ -120,7 +121,10 @@ fun onGoogleSignInClicked(
         try {
           credentialManager.getCredential(activityContext, request)
         } catch (primaryError: Exception) {
-          if (primaryError is NoCredentialException || primaryError is GetCredentialUnsupportedException) {
+          if (primaryError is NoCredentialException ||
+            primaryError is GetCredentialUnsupportedException ||
+            primaryError is GetCredentialProviderConfigurationException
+          ) {
             val fallbackOption =
               GetGoogleIdOption.Builder()
                 .setFilterByAuthorizedAccounts(false)
